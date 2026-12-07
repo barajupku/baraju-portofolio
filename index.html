@@ -83,6 +83,11 @@
     .menu-photo { height: 205px; display:grid; place-items:center; font-size:64px; background:linear-gradient(135deg,#d7c5a7,#eee2cc); }
     .menu-card:nth-child(2) .menu-photo { background:linear-gradient(135deg,#c4c7a9,#eee2cc); }
     .menu-card:nth-child(3) .menu-photo { background:linear-gradient(135deg,#d9b38f,#f0e2ca); }
+
+    .menu-photo { overflow: hidden; }
+    .menu-photo img { width:100%; height:100%; object-fit:cover; display:block; }
+    .menu-loading, .menu-error, .menu-empty { grid-column:1/-1; color:var(--muted); font-size:14px; padding:24px; text-align:center; }
+
     .menu-info { padding: 22px; }
     .menu-info h3 { font: 22px Georgia,serif; color:var(--green); margin-bottom:7px; }
     .menu-info p { color:var(--muted); font-size:12px; min-height:38px; margin-bottom:16px; }
@@ -129,6 +134,7 @@
       .edit-hint { display:none !important; }
     }
   </style>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
   <div class="topline"></div>
@@ -180,19 +186,8 @@
           <h2>Our Signature Menu</h2>
           <p>Temukan pilihan hidangan favorit BARAJU. Menu dan harga berikut dapat diperbarui sesuai ketersediaan produk.</p>
         </div>
-        <div class="menu-grid">
-          <article class="menu-card">
-            <div class="menu-photo" aria-label="Ilustrasi beef hotplate">🥩</div>
-            <div class="menu-info"><h3 contenteditable="false">Beef Hotplate</h3><p contenteditable="false">Sajian daging sapi hangat dengan inspirasi cita rasa Jepang.</p><div class="price" contenteditable="false">Rp45.000</div></div>
-          </article>
-          <article class="menu-card">
-            <div class="menu-photo" aria-label="Ilustrasi chicken hotplate">🍗</div>
-            <div class="menu-info"><h3 contenteditable="false">Chicken Hotplate</h3><p contenteditable="false">Pilihan ayam yang lezat untuk menemani waktu makanmu.</p><div class="price" contenteditable="false">Rp35.000</div></div>
-          </article>
-          <article class="menu-card">
-            <div class="menu-photo" aria-label="Ilustrasi special rice">🍚</div>
-            <div class="menu-info"><h3 contenteditable="false">Special Rice</h3><p contenteditable="false">Menu nasi spesial untuk pengalaman makan yang praktis.</p><div class="price" contenteditable="false">Rp30.000</div></div>
-          </article>
+        <div class="menu-grid" id="publicMenuGrid">
+          <p class="menu-loading">Memuat menu BARAJU...</p>
         </div>
       </div>
     </section>
@@ -264,5 +259,95 @@
     }
     loadEdits();
   </script>
+
+  <script>
+    // Konfigurasi menggunakan publishable/anon key yang sama dengan Admin Dashboard.
+    // Keamanan akses data tetap diatur melalui Row Level Security (RLS) Supabase.
+    const BARAJU_SUPABASE_URL = "https://tffojnyhdsqpcvfhgypj.supabase.co";
+    const BARAJU_SUPABASE_KEY = "sb_publishable_0jzaXfHLl6wfqSBHPJMoug_YOgQ4DHK";
+
+    async function loadPublicMenu() {
+      const grid = document.getElementById("publicMenuGrid");
+      if (!grid) return;
+
+      try {
+        if (!window.supabase) throw new Error("Library Supabase belum termuat. Periksa koneksi internet.");
+        const db = window.supabase.createClient(BARAJU_SUPABASE_URL, BARAJU_SUPABASE_KEY);
+
+        const { data, error } = await db
+          .from("menus")
+          .select("id,name,description,price,image_url,is_active")
+          .eq("is_active", true)
+          .order("created_at", { ascending: true });
+
+        if (error) throw error;
+
+        grid.replaceChildren();
+
+        if (!data || data.length === 0) {
+          const empty = document.createElement("p");
+          empty.className = "menu-empty";
+          empty.textContent = "Menu BARAJU sedang dipersiapkan. Silakan kembali lagi.";
+          grid.appendChild(empty);
+          return;
+        }
+
+        const rupiah = new Intl.NumberFormat("id-ID", {
+          style: "currency",
+          currency: "IDR",
+          maximumFractionDigits: 0
+        });
+
+        data.forEach((item) => {
+          const card = document.createElement("article");
+          card.className = "menu-card";
+
+          const photo = document.createElement("div");
+          photo.className = "menu-photo";
+
+          if (item.image_url) {
+            const image = document.createElement("img");
+            image.src = item.image_url;
+            image.alt = item.name || "Menu BARAJU";
+            image.loading = "lazy";
+            image.onerror = () => {
+              photo.replaceChildren();
+              photo.textContent = "🍽️";
+            };
+            photo.appendChild(image);
+          } else {
+            photo.textContent = "🍽️";
+          }
+
+          const info = document.createElement("div");
+          info.className = "menu-info";
+
+          const title = document.createElement("h3");
+          title.textContent = item.name || "Menu BARAJU";
+
+          const description = document.createElement("p");
+          description.textContent = item.description || "Sajian pilihan dari BARAJU.";
+
+          const price = document.createElement("div");
+          price.className = "price";
+          price.textContent = rupiah.format(Number(item.price) || 0);
+
+          info.append(title, description, price);
+          card.append(photo, info);
+          grid.appendChild(card);
+        });
+      } catch (error) {
+        console.error("Gagal memuat menu BARAJU:", error);
+        grid.replaceChildren();
+        const message = document.createElement("p");
+        message.className = "menu-error";
+        message.textContent = "Menu belum dapat dimuat. Silakan coba beberapa saat lagi.";
+        grid.appendChild(message);
+      }
+    }
+
+    document.addEventListener("DOMContentLoaded", loadPublicMenu);
+  </script>
+
 </body>
 </html>
