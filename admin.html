@@ -10,9 +10,8 @@
 <div id="formPanel" class="panel hidden"><div class="toolbar"><h2 id="formTitle">Tambah Menu</h2><button id="close">Tutup</button></div><form id="menuForm"><input id="id" type="hidden"><div class="grid"><div class="field"><label>Nama menu *</label><input id="name" required maxlength="80"></div><div class="field"><label>Harga dalam rupiah *</label><input id="price" type="number" min="0" required></div><div class="field full"><label>Deskripsi</label><textarea id="description"></textarea></div><div class="field full"><label>URL foto (opsional)</label><input id="image" type="url" placeholder="https://..."></div><div class="field full"><label><input id="enabled" type="checkbox" checked style="width:auto"> Menu aktif</label></div></div><button type="submit">Simpan Menu</button></form></div>
 </section></main>
 <script>
-/* Isi URL dan publishable/anon key dari Supabase. Jangan gunakan service_role key. */
-const SUPABASE_URL="PASTE_YOUR_SUPABASE_PROJECT_URL";
-const SUPABASE_ANON_KEY="PASTE_YOUR_SUPABASE_ANON_KEY";
+const SUPABASE_URL="https://tffojnyhdsqpcvfhgypj.supabase.co";
+const SUPABASE_ANON_KEY="sb_publishable_0jzaXfHLl6wfqSBHPJMoug_YOgQ4DHK";
 let client,items=[];
 const $=id=>document.getElementById(id);
 function showMsg(id,text,bad=false){$(id).textContent=text;$(id).classList.remove("hidden");if(bad)$(id).classList.add("bad");else $(id).classList.remove("bad")}
