@@ -35,28 +35,7 @@
     .nav { min-height: 76px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
     .brand { font-family: Georgia, serif; font-size: 29px; font-weight: 700; letter-spacing: .16em; color: var(--green); }
     .brand small { display: block; margin-top: -7px; font: 8px/1.4 Arial,sans-serif; letter-spacing: .28em; color: var(--muted); text-align: center; }
-    .brand {
-    font-family: Georgia, serif;
-    font-size: 29px;
-    font-weight: 700;
-    letter-spacing: .16em;
-    color: var(--ink);
-}
-
-.brand small {
-    display: block;
-    margin-top: -7px;
-    font: 8px/1.4 Arial, sans-serif;
-    letter-spacing: .28em;
-}
-
-/* LOGO BARAJU */
-.brand-logo {
-    width: 145px;
-    height: 55px;
-    object-fit: contain;
-    display: block;
-}
+    .brand-logo { width: 145px; height: 55px; object-fit: contain; display: block; }
     nav { display: flex; align-items: center; gap: 30px; font-size: 13px; color: #55594f; }
     nav a:hover { color: var(--terra); }
     .nav-cta, .btn {
@@ -110,6 +89,14 @@
     .menu-photo img { width:100%; height:100%; object-fit:cover; display:block; }
     .menu-loading, .menu-error, .menu-empty { grid-column:1/-1; color:var(--muted); font-size:14px; padding:24px; text-align:center; }
 
+    /* BARAJU MENU CATEGORIES */
+    .menu-categories { display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:12px; margin:30px 0 35px; }
+    .menu-category-btn { padding:11px 22px; border:1px solid var(--line); background:var(--paper); color:var(--green); font-size:12px; letter-spacing:.08em; cursor:pointer; transition:.25s; }
+    .menu-category-btn:hover, .menu-category-btn.active { background:var(--green); border-color:var(--green); color:white; }
+    .menu-category-content { scroll-margin-top:110px; }
+    .menu-category-title { font:500 30px Georgia,serif; color:var(--green); margin:35px 0 20px; }
+    .menu-category-content[hidden] { display:none; }
+
     .menu-info { padding: 22px; }
     .menu-info h3 { font: 22px Georgia,serif; color:var(--green); margin-bottom:7px; }
     .menu-info p { color:var(--muted); font-size:12px; min-height:38px; margin-bottom:16px; }
@@ -144,6 +131,8 @@
       .about-grid { gap:28px; }
       .about-mark { min-height:220px; }
       .menu-grid { grid-template-columns:1fr; }
+      .menu-categories { gap:8px; }
+      .menu-category-btn { padding:10px 14px; font-size:11px; }
       .menu-photo { height:190px; }
       .gallery-grid { grid-template-columns:1fr 1fr; }
       .gallery-tile:first-child { grid-column:span 2; }
@@ -156,13 +145,7 @@
   <div class="topline"></div>
   <header>
     <div class="wrap nav">
-      <a class="brand" href="#">
-    <img
-        src="logo-baraju.PNG"
-        alt="BARAJU Logo"
-        class="brand-logo"
-    >
-</a>
+      <a class="brand" href="#home" aria-label="BARAJU Home"><img src="logo-baraju.PNG" alt="BARAJU" class="brand-logo"></a>
       <button class="menu-toggle" aria-label="Buka navigasi" onclick="document.querySelector('nav').classList.toggle('open')">☰</button>
       <nav>
         <a href="#home">Home</a><a href="#about">About</a><a href="#menu">Our Menu</a><a href="#gallery">Gallery</a><a href="#contact">Contact</a>
@@ -206,10 +189,26 @@
         <div class="section-head">
           <div class="eyebrow">Made to satisfy</div>
           <h2>Our Signature Menu</h2>
-          <p>Temukan pilihan hidangan favorit BARAJU. Menu dan harga berikut dapat diperbarui sesuai ketersediaan produk.</p>
+          <p>Temukan pilihan hidangan favorit BARAJU. Pilih kategori menu sesuai selera kamu.</p>
         </div>
-        <div class="menu-grid" id="publicMenuGrid">
-          <p class="menu-loading">Memuat menu BARAJU...</p>
+
+        <div class="menu-categories" role="tablist" aria-label="Kategori menu BARAJU">
+          <button type="button" class="menu-category-btn active" data-category="main-course" role="tab" aria-selected="true">Main Course</button>
+          <button type="button" class="menu-category-btn" data-category="side-dish" role="tab" aria-selected="false">Side Dish</button>
+          <button type="button" class="menu-category-btn" data-category="drink" role="tab" aria-selected="false">Drink</button>
+        </div>
+
+        <div id="menu-main-course" class="menu-category-content" role="tabpanel">
+          <h3 class="menu-category-title">Main Course</h3>
+          <div class="menu-grid" id="grid-main-course"><p class="menu-loading">Memuat menu BARAJU...</p></div>
+        </div>
+        <div id="menu-side-dish" class="menu-category-content" role="tabpanel" hidden>
+          <h3 class="menu-category-title">Side Dish</h3>
+          <div class="menu-grid" id="grid-side-dish"><p class="menu-loading">Memuat menu BARAJU...</p></div>
+        </div>
+        <div id="menu-drink" class="menu-category-content" role="tabpanel" hidden>
+          <h3 class="menu-category-title">Drink</h3>
+          <div class="menu-grid" id="grid-drink"><p class="menu-loading">Memuat menu BARAJU...</p></div>
         </div>
       </div>
     </section>
@@ -254,9 +253,34 @@
     const BARAJU_SUPABASE_URL = "https://tffojnyhdsqpcvfhgypj.supabase.co";
     const BARAJU_SUPABASE_KEY = "sb_publishable_0jzaXfHLl6wfqSBHPJMoug_YOgQ4DHK";
 
+    const MENU_CATEGORY_IDS = {
+      "Main Course": "grid-main-course",
+      "Side Dish": "grid-side-dish",
+      "Drink": "grid-drink"
+    };
+
+    function setupMenuCategoryButtons() {
+      const buttons = document.querySelectorAll(".menu-category-btn");
+      buttons.forEach((button) => {
+        button.addEventListener("click", () => {
+          const selected = button.dataset.category;
+          buttons.forEach((item) => {
+            const active = item === button;
+            item.classList.toggle("active", active);
+            item.setAttribute("aria-selected", String(active));
+          });
+          document.querySelectorAll(".menu-category-content").forEach((panel) => {
+            panel.hidden = panel.id !== `menu-${selected}`;
+          });
+        });
+      });
+    }
+
     async function loadPublicMenu() {
-      const grid = document.getElementById("publicMenuGrid");
-      if (!grid) return;
+      const grids = Object.values(MENU_CATEGORY_IDS)
+        .map((id) => document.getElementById(id))
+        .filter(Boolean);
+      if (grids.length !== 3) return;
 
       try {
         if (!window.supabase) throw new Error("Library Supabase belum termuat. Periksa koneksi internet.");
@@ -264,44 +288,38 @@
 
         const { data, error } = await db
           .from("menus")
-          .select("id,name,description,price,image_url,is_active")
+          .select("id,name,description,price,image_url,is_active,category")
           .eq("is_active", true)
           .order("created_at", { ascending: true });
 
         if (error) throw error;
-
-        grid.replaceChildren();
-
-        if (!data || data.length === 0) {
-          const empty = document.createElement("p");
-          empty.className = "menu-empty";
-          empty.textContent = "Menu BARAJU sedang dipersiapkan. Silakan kembali lagi.";
-          grid.appendChild(empty);
-          return;
-        }
+        grids.forEach((grid) => grid.replaceChildren());
 
         const rupiah = new Intl.NumberFormat("id-ID", {
-          style: "currency",
-          currency: "IDR",
-          maximumFractionDigits: 0
+          style: "currency", currency: "IDR", maximumFractionDigits: 0
         });
 
-        data.forEach((item) => {
+        (data || []).forEach((item) => {
+          const category = String(item.category || "").trim().toLowerCase();
+          const categoryKey = category === "main course" ? "Main Course"
+            : category === "side dish" ? "Side Dish"
+            : category === "drink" ? "Drink" : null;
+          if (!categoryKey) return;
+
+          const grid = document.getElementById(MENU_CATEGORY_IDS[categoryKey]);
+          if (!grid) return;
+
           const card = document.createElement("article");
           card.className = "menu-card";
 
           const photo = document.createElement("div");
           photo.className = "menu-photo";
-
           if (item.image_url) {
             const image = document.createElement("img");
             image.src = item.image_url;
             image.alt = item.name || "Menu BARAJU";
             image.loading = "lazy";
-            image.onerror = () => {
-              photo.replaceChildren();
-              photo.textContent = "🍽️";
-            };
+            image.onerror = () => { photo.replaceChildren(); photo.textContent = "🍽️"; };
             photo.appendChild(image);
           } else {
             photo.textContent = "🍽️";
@@ -309,13 +327,10 @@
 
           const info = document.createElement("div");
           info.className = "menu-info";
-
           const title = document.createElement("h3");
           title.textContent = item.name || "Menu BARAJU";
-
           const description = document.createElement("p");
           description.textContent = item.description || "Sajian pilihan dari BARAJU.";
-
           const price = document.createElement("div");
           price.className = "price";
           price.textContent = rupiah.format(Number(item.price) || 0);
@@ -324,17 +339,32 @@
           card.append(photo, info);
           grid.appendChild(card);
         });
+
+        Object.entries(MENU_CATEGORY_IDS).forEach(([category, id]) => {
+          const grid = document.getElementById(id);
+          if (grid.children.length === 0) {
+            const empty = document.createElement("p");
+            empty.className = "menu-empty";
+            empty.textContent = `Belum ada menu ${category} yang tersedia.`;
+            grid.appendChild(empty);
+          }
+        });
       } catch (error) {
         console.error("Gagal memuat menu BARAJU:", error);
-        grid.replaceChildren();
-        const message = document.createElement("p");
-        message.className = "menu-error";
-        message.textContent = "Menu belum dapat dimuat. Silakan coba beberapa saat lagi.";
-        grid.appendChild(message);
+        grids.forEach((grid) => {
+          grid.replaceChildren();
+          const message = document.createElement("p");
+          message.className = "menu-error";
+          message.textContent = "Menu belum dapat dimuat. Periksa koneksi Supabase dan kolom category.";
+          grid.appendChild(message);
+        });
       }
     }
 
-    document.addEventListener("DOMContentLoaded", loadPublicMenu);
+    document.addEventListener("DOMContentLoaded", () => {
+      setupMenuCategoryButtons();
+      loadPublicMenu();
+    });
   </script>
 
 </body>
