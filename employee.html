@@ -1,0 +1,156 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Employee Dashboard | BARAJU</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f4f4;color:#222;font-family:Arial,sans-serif}
+header{background:#171717;color:white;padding:22px}
+header h2{margin:0;letter-spacing:3px}
+header p{font-size:12px;color:#bbb}
+main{max-width:650px;margin:auto;padding:20px}
+.top{display:flex;justify-content:space-between;align-items:center}
+button{padding:11px 15px;border:0;border-radius:8px;cursor:pointer}
+.logout{background:#991b1b;color:white}
+.panel{background:white;border-radius:14px;padding:20px;margin:16px 0}
+.clock{background:#171717;color:white}
+.clock h1{font-size:36px;margin:15px 0}
+.muted{color:#aaa;font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{padding:12px 6px;text-align:left;border-bottom:1px solid #eee}
+#message{color:#b91c1c;font-size:13px}
+</style>
+</head>
+<body>
+<header>
+<h2>BARAJU</h2>
+<p>EMPLOYEE ATTENDANCE PORTAL</p>
+</header>
+
+<main>
+<div class="top">
+<div>
+<h2>My Dashboard</h2>
+<p id="welcome">Memuat akun...</p>
+</div>
+<button class="logout" id="logout">Logout</button>
+</div>
+
+<div id="message"></div>
+
+<section class="panel clock">
+<p class="muted">MY ATTENDANCE TODAY</p>
+<h1 id="status">Memuat...</h1>
+<p id="clockIn" class="muted">Clock In: -</p>
+<p id="clockOut" class="muted">Clock Out: -</p>
+<p class="muted">Fitur absensi GPS dan selfie akan diaktifkan pada tahap berikutnya.</p>
+</section>
+
+<section class="panel">
+<h3>Riwayat Absensi</h3>
+<table>
+<thead>
+<tr><th>Tanggal</th><th>Masuk</th><th>Pulang</th></tr>
+</thead>
+<tbody id="history">
+<tr><td colspan="3">Memuat data...</td></tr>
+</tbody>
+</table>
+</section>
+</main>
+
+<script>
+const SUPABASE_URL="https://tffojnyhdsqpcvfhgypj.supabase.co";
+const SUPABASE_KEY="sb_publishable_0jzaXfHLl6wfqSBHPJMoug_YOgQ4DHK";
+const db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+const $=id=>document.getElementById(id);
+const esc=value=>String(value??"").replace(/[&<>"']/g,c=>({
+ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+}[c]));
+
+function today(){
+ const parts=new Intl.DateTimeFormat("en-CA",{
+  timeZone:"Asia/Jakarta",year:"numeric",
+  month:"2-digit",day:"2-digit"
+ }).formatToParts(new Date());
+ const v=Object.fromEntries(parts.map(p=>[p.type,p.value]));
+ return `${v.year}-${v.month}-${v.day}`;
+}
+
+function time(value){
+ if(!value)return "-";
+ return new Date(value).toLocaleTimeString("id-ID",{
+  hour:"2-digit",minute:"2-digit",timeZone:"Asia/Jakarta"
+ });
+}
+
+async function init(){
+ const {data:{session},error}=await db.auth.getSession();
+
+ if(error||!session){
+  location.replace("login.html");
+  return;
+ }
+
+ const {data:profile,error:profileError}=await db
+  .from("baraju_profiles")
+  .select("full_name,role,active")
+  .eq("id",session.user.id)
+  .maybeSingle();
+
+ if(profileError||!profile||!profile.active||profile.role!=="employee"){
+  await db.auth.signOut();
+  location.replace("login.html");
+  return;
+ }
+
+ $("welcome").textContent="Halo, "+profile.full_name;
+ await loadAttendance(session.user.id);
+}
+
+async function loadAttendance(userId){
+ const {data,error}=await db
+  .from("baraju_attendance")
+  .select("attendance_date,clock_in_at,clock_out_at")
+  .eq("employee_id",userId)
+  .order("attendance_date",{ascending:false})
+  .limit(30);
+
+ if(error){
+  $("message").textContent="Gagal memuat riwayat absensi.";
+  return;
+ }
+
+ const records=data||[];
+ const current=records.find(r=>r.attendance_date===today());
+
+ $("status").textContent=!current?"Belum Absen":
+  !current.clock_out_at?"Sedang Bekerja":"Selesai Bekerja";
+
+ $("clockIn").textContent="Clock In: "+time(current?.clock_in_at);
+ $("clockOut").textContent="Clock Out: "+time(current?.clock_out_at);
+
+ $("history").innerHTML=records.map(r=>`
+  <tr>
+   <td>${esc(r.attendance_date)}</td>
+   <td>${esc(time(r.clock_in_at))}</td>
+   <td>${esc(time(r.clock_out_at))}</td>
+  </tr>
+ `).join("")||'<tr><td colspan="3">Belum ada riwayat.</td></tr>';
+}
+
+$("logout").addEventListener("click",async()=>{
+ $("logout").disabled=true;
+ await db.auth.signOut();
+ location.replace("login.html");
+});
+
+init();
+</script>
+</body>
+</html>
