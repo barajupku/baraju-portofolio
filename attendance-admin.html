@@ -1,0 +1,192 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin Dashboard | BARAJU</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f4f4;color:#222;font-family:Arial,sans-serif}
+header{background:#171717;color:white;padding:22px}
+header h2{margin:0;letter-spacing:3px}
+header p{color:#bbb;font-size:12px}
+main{max-width:900px;margin:auto;padding:20px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+button{border:0;border-radius:8px;padding:11px 15px;cursor:pointer}
+.logout{background:#991b1b;color:white}
+.refresh{background:#222;color:white}
+.cards{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin:20px 0}
+.card,.panel{background:white;padding:18px;border-radius:12px}
+.card small{color:#777}
+.card h2{font-size:28px;margin:10px 0}
+.panel{margin-top:16px;overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:12px;border-bottom:1px solid #eee}
+th{color:#777}
+#message{color:#b91c1c;font-size:13px}
+@media(min-width:650px){.cards{grid-template-columns:repeat(4,1fr)}}
+</style>
+</head>
+<body>
+<header>
+<h2>BARAJU</h2>
+<p>ATTENDANCE MANAGEMENT SYSTEM</p>
+</header>
+
+<main>
+<div class="top">
+<div>
+<h2>Admin Dashboard</h2>
+<p id="welcome">Memuat akun...</p>
+</div>
+<button class="logout" id="logout">Logout</button>
+</div>
+
+<div id="message"></div>
+
+<section class="cards">
+<div class="card"><small>Total Karyawan Aktif</small><h2 id="employees">-</h2></div>
+<div class="card"><small>Hadir Hari Ini</small><h2 id="present">-</h2></div>
+<div class="card"><small>Belum Absen</small><h2 id="absent">-</h2></div>
+<div class="card"><small>Sudah Clock Out</small><h2 id="completed">-</h2></div>
+</section>
+
+<section class="panel">
+<div class="top">
+<h3>Daftar Karyawan</h3>
+<button class="refresh" id="refresh">Refresh</button>
+</div>
+<table>
+<thead><tr><th>Nama</th><th>Role</th><th>Status</th></tr></thead>
+<tbody id="employeeList">
+<tr><td colspan="3">Memuat data...</td></tr>
+</tbody>
+</table>
+</section>
+
+<section class="panel">
+<h3>Absensi Hari Ini</h3>
+<table>
+<thead><tr><th>Nama</th><th>Clock In</th><th>Clock Out</th></tr></thead>
+<tbody id="attendanceList">
+<tr><td colspan="3">Memuat data...</td></tr>
+</tbody>
+</table>
+</section>
+</main>
+
+<script>
+const SUPABASE_URL = "https://tffojnyhdsqpcvfhgypj.supabase.co";
+const SUPABASE_KEY = "sb_publishable_0jzaXfHLl6wfqSBHPJMoug_YOgQ4DHK";
+const db = supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+const $ = id => document.getElementById(id);
+const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({
+  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+}[c]));
+
+function time(value){
+  if(!value) return "-";
+  return new Date(value).toLocaleTimeString("id-ID",{
+    hour:"2-digit",minute:"2-digit",timeZone:"Asia/Jakarta"
+  });
+}
+
+function today(){
+  const parts = new Intl.DateTimeFormat("en-CA",{
+    timeZone:"Asia/Jakarta",year:"numeric",
+    month:"2-digit",day:"2-digit"
+  }).formatToParts(new Date());
+  const v = Object.fromEntries(parts.map(p=>[p.type,p.value]));
+  return `${v.year}-${v.month}-${v.day}`;
+}
+
+async function init(){
+  const {data:{session},error} = await db.auth.getSession();
+  if(error || !session){
+    location.replace("login.html");
+    return;
+  }
+
+  const {data:profile,error:profileError} = await db
+    .from("baraju_profiles")
+    .select("full_name,role,active")
+    .eq("id",session.user.id)
+    .maybeSingle();
+
+  if(profileError || !profile || !profile.active || profile.role!=="admin"){
+    await db.auth.signOut();
+    location.replace("login.html");
+    return;
+  }
+
+  $("welcome").textContent = "Selamat datang, "+profile.full_name;
+  await loadDashboard();
+}
+
+async function loadDashboard(){
+  $("message").textContent="Memuat data...";
+
+  const [profilesResult,attendanceResult] = await Promise.all([
+    db.from("baraju_profiles")
+      .select("id,full_name,role,active"),
+    db.from("baraju_attendance")
+      .select("employee_id,clock_in_at,clock_out_at")
+      .eq("attendance_date",today())
+  ]);
+
+  if(profilesResult.error || attendanceResult.error){
+    $("message").textContent =
+      "Gagal memuat data. "+(profilesResult.error?.message ||
+      attendanceResult.error?.message);
+    return;
+  }
+
+  const profiles = profilesResult.data || [];
+  const records = attendanceResult.data || [];
+  const activeEmployees = profiles.filter(p=>
+    p.active && p.role==="employee"
+  );
+
+  $("employees").textContent=activeEmployees.length;
+  $("present").textContent=records.filter(r=>r.clock_in_at).length;
+  $("absent").textContent=Math.max(
+    0,activeEmployees.length-records.filter(r=>r.clock_in_at).length
+  );
+  $("completed").textContent=records.filter(r=>r.clock_out_at).length;
+
+  $("employeeList").innerHTML=profiles.map(p=>`
+    <tr>
+      <td>${esc(p.full_name)}</td>
+      <td>${esc(p.role)}</td>
+      <td>${p.active?"Aktif":"Nonaktif"}</td>
+    </tr>
+  `).join("") || '<tr><td colspan="3">Belum ada karyawan.</td></tr>';
+
+  const profileMap = new Map(profiles.map(p=>[p.id,p.full_name]));
+
+  $("attendanceList").innerHTML=records.map(r=>`
+    <tr>
+      <td>${esc(profileMap.get(r.employee_id)||"Karyawan")}</td>
+      <td>${esc(time(r.clock_in_at))}</td>
+      <td>${esc(time(r.clock_out_at))}</td>
+    </tr>
+  `).join("") || '<tr><td colspan="3">Belum ada absensi.</td></tr>';
+
+  $("message").textContent="";
+}
+
+$("refresh").addEventListener("click",loadDashboard);
+
+$("logout").addEventListener("click",async()=>{
+  $("logout").disabled=true;
+  await db.auth.signOut();
+  location.replace("login.html");
+});
+
+init();
+</script>
+</body>
+</html>
