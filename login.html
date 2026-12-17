@@ -169,28 +169,37 @@
     const button = document.getElementById("loginButton");
     const message = document.getElementById("message");
 
-    async function checkProfile(user) {
-      const { data, error } = await db
-        .from("baraju_profiles")
-        .select("full_name, role, active")
-        .eq("id", user.id)
-        .maybeSingle();
 
-      if (error || !data) {
-        throw new Error("Profil akun tidak ditemukan.");
-      }
+async function checkProfile(user) {
+  const { data, error } = await db
+    .from("baraju_profiles")
+    .select("full_name, role, active")
+    .eq("id", user.id)
+    .maybeSingle();
 
-      if (!data.active) {
-        throw new Error("Akun Anda telah dinonaktifkan.");
-      }
+  if (error) {
+    throw new Error(
+      "Gagal membaca profil Supabase: " + error.message
+    );
+  }
 
-      if (!["admin", "employee"].includes(data.role)) {
-        throw new Error("Role akun tidak valid.");
-      }
+  if (!data) {
+    throw new Error(
+      "Profil tidak ditemukan untuk User ID: " + user.id
+    );
+  }
 
-      return data;
-    }
+  if (!data.active) {
+    throw new Error("Akun Anda telah dinonaktifkan.");
+  }
 
+  if (!["admin", "employee"].includes(data.role)) {
+    throw new Error("Role akun tidak valid.");
+  }
+
+  return data;
+}
+   
     async function redirectUser(user) {
       const profile = await checkProfile(user);
 
