@@ -122,10 +122,18 @@ input{padding:10px;border:1px solid #ddd;border-radius:8px}
 <button class="refresh" id="todayDate">Hari Ini</button>
 </div>
 <table>
-<thead><tr><th>Nama</th><th>Tanggal</th><th>Clock In</th><th>Status</th><th>Selfie Masuk</th><th>Lokasi Masuk</th><th>Clock Out</th><th>Selfie Pulang</th><th>Lokasi Pulang</th></tr></thead>
-<tbody id="attendanceList"><tr><td colspan="9">Memuat data...</td></tr></tbody>
+<thead><tr><th>Nama</th><th>Tanggal</th><th>Clock In</th><th>Status</th><th>Selfie Masuk</th><th>Lokasi Masuk</th><th>Clock Out</th><th>Selfie Pulang</th><th>Lokasi Pulang</th><th>Aksi</th></tr></thead>
+<tbody id="attendanceList"><tr><td colspan="10">Memuat data...</td></tr></tbody>
 </table>
 <p id="attendanceNote" style="color:#777;font-size:12px"></p>
+</section>
+
+<section class="panel">
+  <h3>Riwayat Penghapusan (Audit Log)</h3>
+  <table>
+    <thead><tr><th>Waktu</th><th>Karyawan</th><th>Tanggal Absensi</th><th>Admin</th><th>Alasan</th></tr></thead>
+    <tbody id="auditList"><tr><td colspan="5">Memuat audit log...</td></tr></tbody>
+  </table>
 </section>
 </main>
 
@@ -187,6 +195,32 @@ async function init(){
 
   $("welcome").textContent = "Selamat datang, "+profile.full_name;
   await loadDashboard();
+  await loadAuditLog();
+}
+
+async function loadAuditLog(){
+  const {data,error}=await db.from("baraju_attendance_audit")
+    .select("attendance_id,employee_id,attendance_date,deleted_by,deletion_reason,deleted_at")
+    .order("deleted_at",{ascending:false}).limit(100);
+  if(error){
+    $("auditList").innerHTML='<tr><td colspan="5">Audit log tidak dapat dimuat: '+esc(error.message)+'</td></tr>';
+    return;
+  }
+  const ids=[...new Set((data||[]).flatMap(r=>[r.employee_id,r.deleted_by]).filter(Boolean))];
+  let names={};
+  if(ids.length){
+    const {data:profiles}=await db.from("baraju_profiles").select("id,full_name").in("id",ids);
+    (profiles||[]).forEach(p=>names[p.id]=p.full_name);
+  }
+  $("auditList").innerHTML=(data||[]).map(r=>`
+    <tr>
+      <td>${esc(new Date(r.deleted_at).toLocaleString("id-ID",{timeZone:"Asia/Jakarta"}))}</td>
+      <td>${esc(names[r.employee_id]||"Karyawan")}</td>
+      <td>${esc(dateLabel(r.attendance_date))}</td>
+      <td>${esc(names[r.deleted_by]||"Admin")}</td>
+      <td>${esc(r.deletion_reason)}</td>
+    </tr>
+  `).join("")||'<tr><td colspan="5">Belum ada riwayat penghapusan.</td></tr>';
 }
 
 async function loadDashboard(){
@@ -194,7 +228,7 @@ async function loadDashboard(){
   const selectedDate=$("attendanceDate").value||today();
   const [profilesResult,attendanceResult]=await Promise.all([
     db.from("baraju_profiles").select("id,full_name,role,active"),
-    db.from("baraju_attendance").select("employee_id,attendance_date,clock_in_at,clock_in_lat,clock_in_lng,clock_in_selfie,clock_out_at,clock_out_lat,clock_out_lng,clock_out_selfie").eq("attendance_date",selectedDate)
+    db.from("baraju_attendance").select("id,employee_id,attendance_date,clock_in_at,clock_in_lat,clock_in_lng,clock_in_selfie,clock_out_at,clock_out_lat,clock_out_lng,clock_out_selfie").eq("attendance_date",selectedDate)
   ]);
   if(profilesResult.error||attendanceResult.error){
     $("message").textContent="Gagal memuat data. "+(profilesResult.error?.message||attendanceResult.error?.message);return;
@@ -219,14 +253,61 @@ async function loadDashboard(){
       <td>${inMap?`<a class="action-link" href="${inMap}" target="_blank" rel="noopener">Google Maps</a>`:"-"}</td>
       <td>${esc(time(r.clock_out_at))}</td><td>${outPhoto?`<a class="action-link" href="${esc(outPhoto)}" target="_blank" rel="noopener">Lihat foto</a>`:"-"}</td>
       <td>${outMap?`<a class="action-link" href="${outMap}" target="_blank" rel="noopener">Google Maps</a>`:"-"}</td>
+      <td><button class="delete-attendance" data-id="${esc(r.id)}" style="background:#991b1b;color:#fff">Hapus</button></td>
     </tr>`;
   }));
-  $("attendanceList").innerHTML=rows.join("")||'<tr><td colspan="9">Belum ada absensi pada tanggal ini.</td></tr>';
+  $("attendanceList").innerHTML=rows.join("")||'<tr><td colspan="10">Belum ada absensi pada tanggal ini.</td></tr>';
   $("attendanceNote").textContent="Foto menggunakan tautan privat sementara (5 menit). Status terlambat dihitung dari jadwal masuk 16:00.";
   $("message").textContent="";
   window.currentAttendanceRows=records;
 }
-$("refresh").addEventListener("click",loadDashboard);
+
+// Hapus satu catatan absensi melalui RPC yang mencatat audit log di database.
+$("attendanceList").addEventListener("click", async (event) => {
+  const button = event.target.closest(".delete-attendance");
+  if (!button) return;
+
+  const attendanceId = button.dataset.id;
+  const reason = window.prompt("Masukkan alasan penghapusan catatan absensi:");
+  if (reason === null) return;
+  if (!reason.trim()) {
+    alert("Alasan penghapusan wajib diisi.");
+    return;
+  }
+  if (!window.confirm("Yakin menghapus satu catatan absensi ini? Tindakan ini tidak dapat dibatalkan.")) return;
+
+  button.disabled = true;
+  button.textContent = "Menghapus...";
+  $("message").textContent = "Memproses penghapusan dan audit log...";
+
+  try {
+    const { data, error } = await db.rpc("admin_delete_attendance", {
+      p_attendance_id: attendanceId,
+      p_reason: reason.trim()
+    });
+    if (error) throw error;
+
+    const paths = [data?.clock_in_selfie, data?.clock_out_selfie].filter(Boolean);
+    let storageWarning = "";
+    if (paths.length) {
+      const { error: storageError } = await db.storage
+        .from("baraju-attendance-selfies")
+        .remove(paths);
+      if (storageError) storageWarning = " Data absensi dan audit log sudah dihapus, tetapi file selfie belum terhapus dari Storage: " + storageError.message;
+    }
+
+    $("message").style.color = storageWarning ? "#92400e" : "#166534";
+    $("message").textContent = "Catatan absensi berhasil dihapus dan dicatat di audit log." + storageWarning;
+    await loadDashboard();
+  } catch (err) {
+    $("message").style.color = "#b91c1c";
+    $("message").textContent = "Gagal menghapus absensi: " + (err.message || "Kesalahan tidak diketahui");
+    button.disabled = false;
+    button.textContent = "Hapus";
+  }
+});
+
+$("refresh").addEventListener("click",()=>{loadDashboard();loadAuditLog();});
 $("attendanceDate").value=today();
 $("applyDate").addEventListener("click",loadDashboard);
 $("todayDate").addEventListener("click",()=>{$("attendanceDate").value=today();loadDashboard();});
@@ -234,8 +315,8 @@ $("exportCsv").addEventListener("click",()=>{
  const records=window.currentAttendanceRows||[];
  const profileNames={};
  document.querySelectorAll("#employeeList tr").forEach(tr=>{});
- const headers=["Employee ID","Tanggal","Clock In","Latitude Masuk","Longitude Masuk","Clock Out","Latitude Pulang","Longitude Pulang"];
- const csv=[headers,...records.map(r=>[r.employee_id,r.attendance_date,r.clock_in_at||"",r.clock_in_lat??"",r.clock_in_lng??"",r.clock_out_at||"",r.clock_out_lat??"",r.clock_out_lng??""])]
+ const headers=["Attendance ID","Employee ID","Tanggal","Clock In","Latitude Masuk","Longitude Masuk","Clock Out","Latitude Pulang","Longitude Pulang"];
+ const csv=[headers,...records.map(r=>[r.id,r.employee_id,r.attendance_date,r.clock_in_at||"",r.clock_in_lat??"",r.clock_in_lng??"",r.clock_out_at||"",r.clock_out_lat??"",r.clock_out_lng??""])]
   .map(row=>row.map(v=>`"${String(v??"").replace(/"/g,'""')}"`).join(",")).join("\\r\\n");
  const blob=new Blob(["\\uFEFF"+csv],{type:"text/csv;charset=utf-8;"});
  const url=URL.createObjectURL(blob),a=document.createElement("a");
