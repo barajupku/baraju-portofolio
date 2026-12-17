@@ -53,6 +53,47 @@ th{color:#777}
 <div class="card"><small>Sudah Clock Out</small><h2 id="completed">-</h2></div>
 </section>
 
+
+<section class="panel">
+  <h3>+ Tambah Karyawan</h3>
+
+  <form id="employeeForm">
+
+    <label>Nama Lengkap</label>
+    <input
+      id="employeeName"
+      type="text"
+      placeholder="Nama karyawan"
+      required
+    >
+
+    <label>Email Karyawan</label>
+    <input
+      id="employeeEmail"
+      type="email"
+      placeholder="email@baraju.com"
+      required
+    >
+
+    <label>Password Awal</label>
+    <input
+      id="employeePassword"
+      type="password"
+      minlength="12"
+      placeholder="Minimal 12 karakter"
+      autocomplete="new-password"
+      required
+    >
+
+    <button type="submit" id="addEmployee">
+      CREATE EMPLOYEE
+    </button>
+
+    <p id="employeeMessage" role="status"></p>
+
+  </form>
+</section>
+  
 <section class="panel">
 <div class="top">
 <h3>Daftar Karyawan</h3>
@@ -186,6 +227,75 @@ $("logout").addEventListener("click",async()=>{
   location.replace("login.html");
 });
 
+
+// BARAJU EMPLOYEE MANAGEMENT
+
+const employeeForm = document.getElementById("employeeForm");
+
+employeeForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+
+  const button = document.getElementById("addEmployee");
+  const message = document.getElementById("employeeMessage");
+
+  const full_name =
+    document.getElementById("employeeName").value.trim();
+
+  const email =
+    document.getElementById("employeeEmail").value.trim();
+
+  const password =
+    document.getElementById("employeePassword").value;
+
+  if (password.length < 12) {
+    message.textContent = "Password minimal 12 karakter.";
+    return;
+  }
+
+  button.disabled = true;
+  button.textContent = "CREATING...";
+  message.textContent = "";
+
+  try {
+    const { data, error } = await db.functions.invoke(
+      "create-employee",
+      {
+        body: {
+          full_name,
+          email,
+          password
+        }
+      }
+    );
+
+    if (error) {
+      const details = await error.context?.json?.().catch(() => null);
+      throw new Error(
+        details?.error || error.message || "Gagal membuat karyawan."
+      );
+    }
+
+    if (!data?.success) {
+      throw new Error(data?.error || "Gagal membuat karyawan.");
+    }
+
+    message.style.color = "green";
+    message.textContent = "Karyawan berhasil dibuat!";
+
+    employeeForm.reset();
+
+    await loadDashboard();
+
+  } catch (error) {
+    message.style.color = "#dc2626";
+    message.textContent = error.message;
+
+  } finally {
+    button.disabled = false;
+    button.textContent = "CREATE EMPLOYEE";
+  }
+});
+  
 init();
 </script>
 </body>
