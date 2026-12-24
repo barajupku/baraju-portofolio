@@ -1,0 +1,1040 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gallery Management | BARAJU</title>
+  <meta name="theme-color" content="#171714">
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    :root {
+      --bg: #f5f3ed;
+      --surface: #fffefa;
+      --ink: #22221e;
+      --muted: #77766e;
+      --accent: #9c3f2e;
+      --line: #e6e2d8;
+      --green: #496b4d;
+      --red: #a33b32;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    button, input, textarea { font: inherit; }
+
+    button {
+      cursor: pointer;
+      border: 0;
+      border-radius: 8px;
+      padding: 11px 16px;
+      font-weight: 600;
+    }
+
+    button:disabled {
+      opacity: .5;
+      cursor: not-allowed;
+    }
+
+    .topbar {
+      background: #171714;
+      color: white;
+      padding: 20px 5%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .brand {
+      font-family: Georgia, serif;
+      font-size: 25px;
+      letter-spacing: 5px;
+    }
+
+    .brand small {
+      display: block;
+      font-family: sans-serif;
+      font-size: 10px;
+      letter-spacing: 3px;
+      color: #c6bba8;
+      margin-top: 5px;
+    }
+
+    .topbar a {
+      color: white;
+      text-decoration: none;
+      font-size: 13px;
+    }
+
+    .container {
+      width: min(1100px, 92%);
+      margin: 38px auto;
+    }
+
+    .heading {
+      margin-bottom: 28px;
+    }
+
+    .eyebrow {
+      color: var(--accent);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 3px;
+    }
+
+    h1 {
+      font-family: Georgia, serif;
+      font-size: clamp(30px, 5vw, 43px);
+      font-weight: 400;
+      margin: 9px 0;
+    }
+
+    .muted { color: var(--muted); font-size: 14px; }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      padding: 24px;
+      margin-bottom: 25px;
+    }
+
+    .panel h2 {
+      font-family: Georgia, serif;
+      font-weight: 400;
+      font-size: 23px;
+      margin: 0 0 20px;
+    }
+
+    .field { margin-bottom: 17px; }
+
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    input, textarea {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: white;
+      color: var(--ink);
+      outline: none;
+    }
+
+    input:focus, textarea:focus {
+      border-color: var(--accent);
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 85px;
+    }
+
+    input[type="file"] { padding: 10px; }
+
+    .primary {
+      background: var(--accent);
+      color: white;
+    }
+
+    .secondary {
+      background: #ebe8df;
+      color: var(--ink);
+    }
+
+    .danger {
+      background: #f8e9e6;
+      color: var(--red);
+    }
+
+    .success {
+      background: #e8efe7;
+      color: var(--green);
+    }
+
+    .button-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 9px;
+      margin-top: 15px;
+    }
+
+    .notice {
+      display: none;
+      padding: 13px 15px;
+      border-radius: 8px;
+      margin-bottom: 18px;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .notice.show { display: block; }
+    .notice.error { background: #f8e9e6; color: #913b32; }
+    .notice.ok { background: #e8efe7; color: #365b3c; }
+
+    .login-wrap {
+      max-width: 430px;
+      margin: 70px auto;
+    }
+
+    .login-wrap .panel { padding: 30px; }
+
+    .gallery-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 15px;
+      margin-bottom: 17px;
+    }
+
+    .gallery-header h2 {
+      font-family: Georgia, serif;
+      font-weight: 400;
+      margin: 0;
+      font-size: 25px;
+    }
+
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .gallery-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .gallery-card img {
+      width: 100%;
+      height: 205px;
+      object-fit: cover;
+      display: block;
+      background: #e9e5db;
+    }
+
+    .card-content { padding: 15px; }
+
+    .card-content h3 {
+      font-family: Georgia, serif;
+      font-size: 19px;
+      font-weight: 400;
+      margin: 0 0 7px;
+    }
+
+    .card-content p {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.5;
+      min-height: 35px;
+      margin: 0 0 12px;
+      overflow-wrap: anywhere;
+    }
+
+    .meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 13px;
+      font-size: 12px;
+    }
+
+    .status {
+      padding: 5px 9px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .status.active { background: #e8efe7; color: var(--green); }
+    .status.hidden { background: #f0eee8; color: #777; }
+
+    .card-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .card-actions button {
+      flex: 1;
+      padding: 9px 10px;
+      font-size: 12px;
+    }
+
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px dashed #ccc6b8;
+      padding: 35px 15px;
+      border-radius: 12px;
+      grid-column: 1 / -1;
+    }
+
+    .preview {
+      display: none;
+      width: 100%;
+      max-height: 240px;
+      object-fit: contain;
+      background: #eeeae1;
+      border-radius: 8px;
+      margin-top: 12px;
+    }
+
+    .preview.show { display: block; }
+
+    .footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 12px;
+      padding: 35px 10px;
+    }
+
+    @media (max-width: 750px) {
+      .gallery-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 500px) {
+      .gallery-grid { grid-template-columns: 1fr; }
+      .gallery-card img { height: 230px; }
+      .panel { padding: 18px; }
+      .topbar { padding: 17px 4%; }
+      .brand { font-size: 21px; }
+    }
+  </style>
+</head>
+
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    BARAJU
+    <small>GALLERY MANAGEMENT</small>
+  </div>
+  <a href="index.html">← Public Website</a>
+</header>
+
+<main class="container">
+
+  <section id="loginSection" class="login-wrap">
+    <div class="panel">
+      <div class="eyebrow">OWNER ACCESS</div>
+      <h1>Welcome Back.</h1>
+      <p class="muted">Login menggunakan akun Owner BARAJU.</p>
+
+      <div id="loginNotice" class="notice"></div>
+
+      <form id="loginForm">
+        <div class="field">
+          <label for="email">Email</label>
+          <input id="email" type="email" required autocomplete="username">
+        </div>
+
+        <div class="field">
+          <label for="password">Password</label>
+          <input id="password" type="password" required autocomplete="current-password">
+        </div>
+
+        <button class="primary" type="submit" id="loginButton" style="width:100%">
+          Login Owner
+        </button>
+      </form>
+    </div>
+  </section>
+
+  <section id="dashboardSection" hidden>
+    <div class="heading">
+      <div class="eyebrow">BARAJU ADMINISTRATION</div>
+      <h1>Gallery Management</h1>
+      <p class="muted">Kelola foto yang ditampilkan pada website BARAJU.</p>
+      <p class="muted" id="ownerEmail"></p>
+      <button class="secondary" id="logoutButton">Logout</button>
+    </div>
+
+    <div id="dashboardNotice" class="notice"></div>
+
+    <section class="panel" id="formPanel">
+      <h2 id="formTitle">Tambah Foto Baru</h2>
+
+      <form id="galleryForm">
+        <div class="field">
+          <label for="photoTitle">Judul Foto</label>
+          <input id="photoTitle" type="text" maxlength="100"
+                 placeholder="Contoh: BARAJU Signature Menu" required>
+        </div>
+
+        <div class="field">
+          <label for="photoDescription">Deskripsi</label>
+          <textarea id="photoDescription" maxlength="500"
+                    placeholder="Deskripsi singkat foto..."></textarea>
+        </div>
+
+        <div class="field">
+          <label for="photoFile">Pilih Foto (JPG, PNG, WebP)</label>
+          <input id="photoFile" type="file"
+                 accept="image/jpeg,image/png,image/webp">
+          <p class="muted">Maksimal 5 MB. Saat mengedit, foto boleh dikosongkan jika tidak ingin menggantinya.</p>
+          <img id="photoPreview" class="preview" alt="Preview foto">
+        </div>
+
+        <div class="field">
+          <label for="displayOrder">Urutan Tampilan</label>
+          <input id="displayOrder" type="number" value="0" min="0" step="1" required>
+        </div>
+
+        <div class="button-row">
+          <button type="submit" class="primary" id="saveButton">Simpan Foto</button>
+          <button type="button" class="secondary" id="cancelEditButton" hidden>
+            Batal Edit
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <section>
+      <div class="gallery-header">
+        <h2>Daftar Gallery</h2>
+        <button class="secondary" id="refreshButton">Refresh</button>
+      </div>
+      <div id="galleryGrid" class="gallery-grid">
+        <div class="empty">Memuat foto...</div>
+      </div>
+    </section>
+  </section>
+
+</main>
+
+<footer class="footer">
+  BARAJU © 2026 · Japanese Minimalist Experience
+</footer>
+
+<script>
+  // ==========================================
+  // SUPABASE CONFIGURATION
+  // ==========================================
+
+  const SUPABASE_URL = "https://tffojnyhdsqpcvfhgypj.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_0jzaXfHLl6wfqSBHPJMoug_YOgQ4DHK";
+
+  const BUCKET_NAME = "gallery-images";
+
+  const db = window.supabase.createClient(
+    SUPABASE_URL,
+    SUPABASE_KEY
+  );
+
+  // ==========================================
+  // ELEMENTS AND STATE
+  // ==========================================
+
+  const loginSection = document.getElementById("loginSection");
+  const dashboardSection = document.getElementById("dashboardSection");
+  const loginForm = document.getElementById("loginForm");
+  const galleryForm = document.getElementById("galleryForm");
+  const galleryGrid = document.getElementById("galleryGrid");
+  const photoFile = document.getElementById("photoFile");
+  const photoPreview = document.getElementById("photoPreview");
+
+  let currentUser = null;
+  let editingRecord = null;
+  let previewObjectUrl = null;
+  let busy = false;
+
+  // ==========================================
+  // HELPERS
+  // ==========================================
+
+  function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, char => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#039;"
+    })[char]);
+  }
+
+  function showNotice(elementId, message, type = "ok") {
+    const element = document.getElementById(elementId);
+    element.textContent = message;
+    element.className = "notice show " + type;
+  }
+
+  function hideNotice(elementId) {
+    const element = document.getElementById(elementId);
+    element.textContent = "";
+    element.className = "notice";
+  }
+
+  function setBusy(value) {
+    busy = value;
+    document.getElementById("saveButton").disabled = value;
+    document.getElementById("loginButton").disabled = value;
+    document.getElementById("refreshButton").disabled = value;
+  }
+
+  function resetPreview() {
+    if (previewObjectUrl) {
+      URL.revokeObjectURL(previewObjectUrl);
+      previewObjectUrl = null;
+    }
+
+    photoPreview.removeAttribute("src");
+    photoPreview.classList.remove("show");
+  }
+
+  function validateImage(file) {
+    const allowedTypes = [
+      "image/jpeg",
+      "image/png",
+      "image/webp"
+    ];
+
+    if (!allowedTypes.includes(file.type)) {
+      throw new Error("Format foto harus JPG, PNG, atau WebP.");
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      throw new Error("Ukuran foto maksimal 5 MB.");
+    }
+  }
+
+  // ==========================================
+  // AUTHENTICATION AND OWNER CHECK
+  // ==========================================
+
+  async function verifyOwner(user) {
+    const { data, error } = await db
+      .from("baraju_profiles")
+      .select("full_name, role, active")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    if (error) throw error;
+
+    if (!data || data.active !== true || data.role !== "admin") {
+      throw new Error("Akun ini tidak memiliki akses Owner BARAJU.");
+    }
+
+    return data;
+  }
+
+  async function openDashboard(user) {
+    try {
+      const profile = await verifyOwner(user);
+
+      currentUser = user;
+
+      loginSection.hidden = true;
+      dashboardSection.hidden = false;
+
+      document.getElementById("ownerEmail").textContent =
+        (profile.full_name || user.email) + " · Owner";
+
+      hideNotice("loginNotice");
+
+      await loadGallery();
+
+    } catch (error) {
+      await db.auth.signOut();
+
+      loginSection.hidden = false;
+      dashboardSection.hidden = true;
+
+      showNotice(
+        "loginNotice",
+        error.message || "Gagal memverifikasi akun Owner.",
+        "error"
+      );
+    }
+  }
+
+  loginForm.addEventListener("submit", async function(event) {
+    event.preventDefault();
+
+    if (busy) return;
+
+    setBusy(true);
+    hideNotice("loginNotice");
+
+    const email = document.getElementById("email").value.trim();
+    const password = document.getElementById("password").value;
+
+    try {
+      const { data, error } = await db.auth.signInWithPassword({
+        email,
+        password
+      });
+
+      if (error) throw error;
+
+      await openDashboard(data.user);
+
+    } catch (error) {
+      showNotice(
+        "loginNotice",
+        error.message || "Login gagal.",
+        "error"
+      );
+    } finally {
+      setBusy(false);
+    }
+  });
+
+  document.getElementById("logoutButton").addEventListener("click", async function() {
+    await db.auth.signOut();
+    currentUser = null;
+    dashboardSection.hidden = true;
+    loginSection.hidden = false;
+    galleryGrid.innerHTML = "";
+    resetForm();
+  });
+
+  // ==========================================
+  // LOAD GALLERY
+  // ==========================================
+
+  async function loadGallery() {
+    galleryGrid.innerHTML =
+      '<div class="empty">Memuat data gallery...</div>';
+
+    const { data, error } = await db
+      .from("gallery_images")
+      .select("id,title,description,image_url,storage_path,is_active,display_order,created_at")
+      .order("display_order", { ascending: true })
+      .order("created_at", { ascending: true });
+
+    if (error) {
+      galleryGrid.innerHTML =
+        '<div class="empty">Gagal memuat gallery. Silakan refresh.</div>';
+      showNotice("dashboardNotice", error.message, "error");
+      return;
+    }
+
+    hideNotice("dashboardNotice");
+
+    if (!data || data.length === 0) {
+      galleryGrid.innerHTML =
+        '<div class="empty">Belum ada foto. Silakan tambahkan foto pertama BARAJU.</div>';
+      return;
+    }
+
+    galleryGrid.innerHTML = data.map(item => `
+      <article class="gallery-card">
+        <img
+          src="${escapeHTML(item.image_url)}"
+          alt="${escapeHTML(item.title)}"
+          loading="lazy"
+        >
+
+        <div class="card-content">
+          <h3>${escapeHTML(item.title)}</h3>
+          <p>${escapeHTML(item.description || "Tidak ada deskripsi.")}</p>
+
+          <div class="meta">
+            <span>Urutan: ${Number(item.display_order) || 0}</span>
+            <span class="status ${item.is_active ? "active" : "hidden"}">
+              ${item.is_active ? "Published" : "Hidden"}
+            </span>
+          </div>
+
+          <div class="card-actions">
+            <button class="secondary" data-action="edit" data-id="${item.id}">
+              Edit
+            </button>
+
+            <button class="success" data-action="toggle" data-id="${item.id}">
+              ${item.is_active ? "Hide" : "Publish"}
+            </button>
+
+            <button class="danger" data-action="delete" data-id="${item.id}">
+              Delete
+            </button>
+          </div>
+        </div>
+      </article>
+    `).join("");
+
+    window.galleryRecords = data;
+  }
+
+  document.getElementById("refreshButton").addEventListener("click", loadGallery);
+
+  // ==========================================
+  // IMAGE PREVIEW
+  // ==========================================
+
+  photoFile.addEventListener("change", function() {
+    resetPreview();
+
+    const file = photoFile.files[0];
+    if (!file) return;
+
+    try {
+      validateImage(file);
+      previewObjectUrl = URL.createObjectURL(file);
+      photoPreview.src = previewObjectUrl;
+      photoPreview.classList.add("show");
+    } catch (error) {
+      photoFile.value = "";
+      showNotice("dashboardNotice", error.message, "error");
+    }
+  });
+
+  // ==========================================
+  // UPLOAD IMAGE
+  // ==========================================
+
+  async function uploadImage(file) {
+    validateImage(file);
+
+    const extension = file.type === "image/jpeg"
+      ? "jpg"
+      : file.type === "image/png"
+        ? "png"
+        : "webp";
+
+    const fileName =
+      Date.now() + "-" + crypto.randomUUID() + "." + extension;
+
+    const storagePath = currentUser.id + "/" + fileName;
+
+    const { error } = await db.storage
+      .from(BUCKET_NAME)
+      .upload(storagePath, file, {
+        contentType: file.type,
+        cacheControl: "3600",
+        upsert: false
+      });
+
+    if (error) throw error;
+
+    const { data } = db.storage
+      .from(BUCKET_NAME)
+      .getPublicUrl(storagePath);
+
+    return {
+      image_url: data.publicUrl,
+      storage_path: storagePath
+    };
+  }
+
+  async function removeStorageFile(path) {
+    if (!path) return;
+
+    const { error } = await db.storage
+      .from(BUCKET_NAME)
+      .remove([path]);
+
+    if (error) {
+      console.error("Storage cleanup failed:", error);
+      throw error;
+    }
+  }
+
+  // ==========================================
+  // SAVE OR UPDATE GALLERY
+  // ==========================================
+
+  galleryForm.addEventListener("submit", async function(event) {
+    event.preventDefault();
+
+    if (busy || !currentUser) return;
+
+    setBusy(true);
+    hideNotice("dashboardNotice");
+
+    let uploadedPath = null;
+
+    try {
+      const title = document.getElementById("photoTitle").value.trim();
+      const description = document.getElementById("photoDescription").value.trim();
+      const displayOrder = Number(document.getElementById("displayOrder").value);
+      const file = photoFile.files[0];
+
+      if (!title) throw new Error("Judul foto wajib diisi.");
+
+      if (!Number.isInteger(displayOrder) || displayOrder < 0) {
+        throw new Error("Urutan harus berupa angka bulat minimal 0.");
+      }
+
+      if (!editingRecord && !file) {
+        throw new Error("Silakan pilih foto terlebih dahulu.");
+      }
+
+      let imageUrl = editingRecord ? editingRecord.image_url : null;
+      let storagePath = editingRecord ? editingRecord.storage_path : null;
+
+      if (file) {
+        const uploaded = await uploadImage(file);
+        imageUrl = uploaded.image_url;
+        storagePath = uploaded.storage_path;
+        uploadedPath = uploaded.storage_path;
+      }
+
+      const payload = {
+        title,
+        description,
+        image_url: imageUrl,
+        storage_path: storagePath,
+        display_order: displayOrder,
+        updated_at: new Date().toISOString()
+      };
+
+      let result;
+
+      if (editingRecord) {
+        result = await db
+          .from("gallery_images")
+          .update(payload)
+          .eq("id", editingRecord.id)
+          .select()
+          .single();
+      } else {
+        result = await db
+          .from("gallery_images")
+          .insert({
+            ...payload,
+            is_active: true
+          })
+          .select()
+          .single();
+      }
+
+      if (result.error) throw result.error;
+
+      // Remove previous image only after the database update succeeds.
+      if (
+        editingRecord &&
+        file &&
+        editingRecord.storage_path &&
+        editingRecord.storage_path !== storagePath
+      ) {
+        try {
+          await removeStorageFile(editingRecord.storage_path);
+        } catch (cleanupError) {
+          showNotice(
+            "dashboardNotice",
+            "Foto berhasil diperbarui, tetapi foto lama gagal dihapus dari Storage.",
+            "error"
+          );
+        }
+      }
+
+      const wasEditing = Boolean(editingRecord);
+
+      resetForm();
+      await loadGallery();
+
+      if (!document.getElementById("dashboardNotice").classList.contains("show")) {
+        showNotice(
+          "dashboardNotice",
+          wasEditing ? "Foto berhasil diperbarui." : "Foto berhasil ditambahkan.",
+          "ok"
+        );
+      }
+
+    } catch (error) {
+      if (uploadedPath) {
+        try {
+          await removeStorageFile(uploadedPath);
+        } catch (cleanupError) {
+          console.error("Uploaded file cleanup failed:", cleanupError);
+        }
+      }
+
+      showNotice(
+        "dashboardNotice",
+        error.message || "Gagal menyimpan foto.",
+        "error"
+      );
+
+    } finally {
+      setBusy(false);
+    }
+  });
+
+  // ==========================================
+  // EDIT FORM
+  // ==========================================
+
+  function startEdit(item) {
+    editingRecord = item;
+
+    document.getElementById("formTitle").textContent = "Edit Foto";
+    document.getElementById("photoTitle").value = item.title || "";
+    document.getElementById("photoDescription").value = item.description || "";
+    document.getElementById("displayOrder").value = item.display_order ?? 0;
+
+    photoFile.required = false;
+    document.getElementById("saveButton").textContent = "Update Foto";
+    document.getElementById("cancelEditButton").hidden = false;
+
+    resetPreview();
+    photoPreview.src = item.image_url;
+    photoPreview.classList.add("show");
+
+    document.getElementById("formPanel").scrollIntoView({
+      behavior: "smooth",
+      block: "start"
+    });
+  }
+
+  function resetForm() {
+    galleryForm.reset();
+    editingRecord = null;
+
+    document.getElementById("formTitle").textContent = "Tambah Foto Baru";
+    document.getElementById("saveButton").textContent = "Simpan Foto";
+    document.getElementById("cancelEditButton").hidden = true;
+
+    document.getElementById("displayOrder").value = 0;
+    photoFile.required = false;
+
+    resetPreview();
+  }
+
+  document.getElementById("cancelEditButton").addEventListener("click", resetForm);
+
+  // ==========================================
+  // GALLERY ACTIONS
+  // ==========================================
+
+  galleryGrid.addEventListener("click", async function(event) {
+    const button = event.target.closest("button[data-action]");
+    if (!button || busy) return;
+
+    const id = button.dataset.id;
+    const action = button.dataset.action;
+
+    const item = (window.galleryRecords || []).find(record => record.id === id);
+    if (!item) return;
+
+    if (action === "edit") {
+      startEdit(item);
+      return;
+    }
+
+    setBusy(true);
+    hideNotice("dashboardNotice");
+
+    try {
+      if (action === "toggle") {
+        const { error } = await db
+          .from("gallery_images")
+          .update({
+            is_active: !item.is_active,
+            updated_at: new Date().toISOString()
+          })
+          .eq("id", id);
+
+        if (error) throw error;
+
+        await loadGallery();
+
+        showNotice(
+          "dashboardNotice",
+          item.is_active
+            ? "Foto berhasil disembunyikan."
+            : "Foto berhasil dipublikasikan.",
+          "ok"
+        );
+      }
+
+      if (action === "delete") {
+        const confirmed = window.confirm(
+          'Yakin ingin menghapus foto "' + item.title + '"? Tindakan ini tidak dapat dibatalkan.'
+        );
+
+        if (!confirmed) return;
+
+        // Delete database row first. Storage cleanup follows.
+        const { error } = await db
+          .from("gallery_images")
+          .delete()
+          .eq("id", id);
+
+        if (error) throw error;
+
+        let cleanupWarning = "";
+
+        if (item.storage_path) {
+          try {
+            await removeStorageFile(item.storage_path);
+          } catch (cleanupError) {
+            cleanupWarning =
+              " Namun file foto di Storage gagal dihapus dan perlu dibersihkan manual.";
+          }
+        }
+
+        if (editingRecord && editingRecord.id === id) {
+          resetForm();
+        }
+
+        await loadGallery();
+
+        showNotice(
+          "dashboardNotice",
+          "Data foto berhasil dihapus." + cleanupWarning,
+          cleanupWarning ? "error" : "ok"
+        );
+      }
+
+    } catch (error) {
+      showNotice(
+        "dashboardNotice",
+        error.message || "Operasi gagal.",
+        "error"
+      );
+    } finally {
+      setBusy(false);
+    }
+  });
+
+  // ==========================================
+  // INITIAL SESSION CHECK
+  // ==========================================
+
+  async function initialize() {
+    const { data, error } = await db.auth.getSession();
+
+    if (error) {
+      showNotice("loginNotice", error.message, "error");
+      return;
+    }
+
+    if (data.session) {
+      await openDashboard(data.session.user);
+    }
+  }
+
+  db.auth.onAuthStateChange((event, session) => {
+    if (event === "SIGNED_OUT") {
+      currentUser = null;
+      dashboardSection.hidden = true;
+      loginSection.hidden = false;
+    }
+  });
+
+  initialize();
+</script>
+
+</body>
+</html>
